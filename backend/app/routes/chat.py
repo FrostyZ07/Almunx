@@ -64,7 +64,7 @@ def list_conversations(user_id: OptionalUser, pool: Pool) -> list[dict[str, Any]
 @router.get("/conversations/{conversation_id}/messages")
 def list_messages(conversation_id: UUID, user_id: OptionalUser, pool: Pool) -> list[dict[str, Any]]:
     with pool.connection() as conn:
-        _require_owner(conn, conversation_id, user_id)
+        require_owner(conn, conversation_id, user_id)
         rows = conn.execute(
             MESSAGES_SQL + "WHERE conversation_id = %s ORDER BY created_at", (conversation_id,)
         ).fetchall()
@@ -74,7 +74,7 @@ def list_messages(conversation_id: UUID, user_id: OptionalUser, pool: Pool) -> l
 @router.get("/conversations/{conversation_id}/usage")
 def conversation_usage(conversation_id: UUID, user_id: OptionalUser, pool: Pool) -> dict[str, Any]:
     with pool.connection() as conn:
-        _require_owner(conn, conversation_id, user_id)
+        require_owner(conn, conversation_id, user_id)
         return _usage(conn, "conversation_id", conversation_id)
 
 
@@ -119,7 +119,7 @@ def _accept(
            ON CONFLICT (id) DO NOTHING""",
         (body.conversation_id, user_id, _title(body.text)),
     )
-    _require_owner(conn, body.conversation_id, user_id)
+    require_owner(conn, body.conversation_id, user_id)
 
     message = conn.execute(
         "SELECT id FROM messages WHERE conversation_id = %s AND client_message_id = %s",
@@ -130,7 +130,7 @@ def _accept(
         if reply:
             return message["id"], reply
 
-    _check_user_limits(conn, user_id, settings)
+    check_user_limits(conn, user_id, settings)
     leased = conn.execute(
         """UPDATE conversations SET busy_until = now() + %s::interval, updated_at = now()
            WHERE id = %s AND (busy_until IS NULL OR busy_until < now()) RETURNING id""",
@@ -206,7 +206,7 @@ def _title(text: str) -> str:
     return line if len(line) <= 60 else line[:59].rstrip() + "…"
 
 
-def _require_owner(conn: Connection, conversation_id: UUID, user_id: UUID | None) -> None:
+def require_owner(conn: Connection, conversation_id: UUID, user_id: UUID | None) -> None:
     # The same answer for "not yours" and "doesn't exist", so ids can't be probed.
     row = conn.execute(
         "SELECT 1 FROM conversations WHERE id = %s AND user_id = %s", (conversation_id, user_id)
@@ -215,7 +215,7 @@ def _require_owner(conn: Connection, conversation_id: UUID, user_id: UUID | None
         raise HTTPException(404, "Conversation not found.")
 
 
-def _check_user_limits(conn: Connection, user_id: UUID, settings: Settings) -> None:
+def check_user_limits(conn: Connection, user_id: UUID, settings: Settings) -> None:
     sent = conn.execute(
         """SELECT count(*) FILTER (WHERE m.created_at > now() - interval '1 minute') AS minute,
                   count(*) AS day
