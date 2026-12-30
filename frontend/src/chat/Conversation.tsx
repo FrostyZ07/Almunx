@@ -142,7 +142,7 @@ export function Conversation({ id, isNew, status, onBack, onChange }: Props) {
         <div ref={bottom} />
       </section>
       <form className="composer" onSubmit={submit}>
-        <AttachButton conversationId={id} onDone={() => void chat.reload()} />
+        <AttachButton conversationId={id} onDone={() => void chat.reload().then(onChange)} />
         <textarea
           aria-label="Message"
           placeholder="Type a message"
