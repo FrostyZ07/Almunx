@@ -3,29 +3,41 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
+from app import worker
 from app.config import get_settings
 from app.db import create_pool
+from app.llm.gateway import Gateway, create_client
+from app.routes import chat, dashboard, feedback, resume
+from app.session import set_session_cookie
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    url = settings.database_url.get_secret_value()
     app.state.pool = None
-    url = get_settings().database_url.get_secret_value()
     if url:
         app.state.pool = create_pool(url)
         app.state.pool.open()
+        client = create_client(settings.gemini_api_key.get_secret_value() or "not-set")
+        app.state.gateway = Gateway(client, app.state.pool, settings.daily_model_calls)
+        worker.start(app)
     yield
     if app.state.pool:
+        worker.stop()
         app.state.pool.close()
 
 
 app = FastAPI(title="Alumnx AI Assistant", lifespan=lifespan)
+for module in (chat, resume, feedback, dashboard):
+    app.include_router(module.router)
 
 
 @app.middleware("http")
-async def never_cache(request: Request, call_next):
-    """Vercel can cache forwarded replies, which could show one user's chat to another."""
+async def finish_response(request: Request, call_next):
     response = await call_next(request)
+    set_session_cookie(request, response)
+    # Vercel can cache forwarded replies, which could show one user's chat to another.
     response.headers["Cache-Control"] = "private, no-store"
     return response
 
