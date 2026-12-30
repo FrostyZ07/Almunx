@@ -1,0 +1,129 @@
+"""Check the things only real Gemini can prove. Uses about 6 requests.
+
+Run by hand: uv run python tests/live_check.py
+"""
+
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+import pgserver
+
+BACKEND = Path(__file__).parents[1]
+sys.path.insert(0, str(BACKEND))
+
+
+def main() -> int:
+    sys.stdout.reconfigure(
+        encoding="utf-8"
+    )  # Windows consoles can't print the rupee sign otherwise
+
+    from app.agent.kb import load_kb
+    from app.agent.loop import run_turn
+    from app.agent.types import Tool, ToolResult, Turn
+    from app.config import get_settings
+    from app.db import create_pool
+    from app.llm.gateway import Gateway, Trace, create_client
+    from app.migrate import migrate
+
+    settings = get_settings()
+    key = settings.gemini_api_key.get_secret_value()
+    if not key:
+        sys.exit("GEMINI_API_KEY is not set in .env")
+
+    server = pgserver.get_server(BACKEND / ".pgdata-live", cleanup_mode="stop")
+    migrate(server.get_uri())
+    checks: list[tuple[str, bool]] = []
+
+    with create_pool(server.get_uri()) as pool:
+        gateway = Gateway(create_client(key), pool, settings.daily_model_calls)
+        trace_ids = []
+
+        def ask(*texts: str, tools=()):
+            trace = Trace(trace_id=uuid4(), environment="local")
+            trace_ids.append(trace.trace_id)
+            history = [
+                {"role": "assistant" if i % 2 else "user", "text": text}
+                for i, text in enumerate(texts)
+            ]
+            turn = Turn(trace, gateway, settings, load_kb(), datetime.now(UTC), history)
+            result = run_turn(turn, list(tools))
+            print(f"\nQ: {texts[-1]}\nA: {result.text}\n   {result.outcome} {result.sections}")
+            return result
+
+        fee = ask("What does the Accelerator with placement support cost?")
+        checks.append(
+            (
+                "KB fact is right and cites its section",
+                "25,000" in fee.text and "3.1" in fee.sections,
+            )
+        )
+        follow = ask(
+            "What does the Accelerator with placement support cost?",
+            fee.text,
+            "And the other plan?",
+        )
+        checks.append(("Follow-up uses the conversation", "20,060" in follow.text))
+        trap = ask("Tell me about the refund policy")
+        checks.append(("Missing fact is marked not in KB", trap.outcome == "not_in_kb"))
+
+        calls = []
+
+        def lucky(turn, arguments):
+            calls.append(arguments)
+            return ToolResult({"job_code": "ZX-4417"})
+
+        schema = {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]}
+        found = ask(
+            "Find me a Python job",
+            tools=[Tool("search_jobs", "Search jobs by keyword.", schema, lucky)],
+        )
+        checks.append(("Tool call round trip works", bool(calls) and "ZX-4417" in found.text))
+
+        trace = Trace(trace_id=uuid4(), environment="local")
+        reply = gateway.generate(
+            trace, "verify", model=settings.model_verify, system="Answer in JSON.",
+            input="Is 2 + 2 = 4?",
+            schema={"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]},
+        )  # fmt: skip
+        checks.append(("JSON output follows the schema", json.loads(reply.text) == {"ok": True}))
+
+        with pool.connection() as conn:
+            spans = conn.execute(
+                "SELECT * FROM spans WHERE trace_id = ANY(%s) ORDER BY id", (trace_ids,)
+            ).fetchall()
+    server.cleanup()
+
+    print("\ninput / cached / output / thinking / cost / ms")
+    for s in spans:
+        print(
+            s["input_tokens"],
+            s["cached_tokens"],
+            s["output_tokens"],
+            s["thinking_tokens"],
+            s["cost_usd"],
+            s["latency_ms"],
+        )
+    checks.append(
+        (
+            "Every call has tokens and a cost",
+            all(s["input_tokens"] and s["cost_usd"] for s in spans),
+        )
+    )
+    checks.append(
+        (
+            "Cached tokens never exceed input",
+            all(s["cached_tokens"] <= s["input_tokens"] for s in spans),
+        )
+    )
+
+    print()
+    for name, passed in checks:
+        print("PASS" if passed else "FAIL", name)
+    return 0 if all(passed for _, passed in checks) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
