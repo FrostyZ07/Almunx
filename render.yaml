@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: alumnx-assistant-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: uv sync --frozen --no-dev
+    # Free services have no pre-deploy step, so migrations run here. A failed migration stops the deploy.
+    startCommand: uv run --no-sync python -m app.migrate && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ALUMNX_MCP_URL
+        sync: false
+      - key: DASHBOARD_PASSCODE
+        sync: false
