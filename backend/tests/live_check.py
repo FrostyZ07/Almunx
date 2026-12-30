@@ -1,4 +1,4 @@
-"""Check the things only real Gemini can prove. Uses about 6 requests.
+"""Check the things only real Gemini can prove. Uses about 7 requests.
 
 Run by hand: uv run python tests/live_check.py
 """
@@ -27,6 +27,8 @@ def main() -> int:
     from app.db import create_pool
     from app.llm.gateway import Gateway, Trace, create_client
     from app.migrate import migrate
+    from app.resume.profile import extract_profile
+    from app.resume.read import read_resume
 
     settings = get_settings()
     key = settings.gemini_api_key.get_secret_value()
@@ -89,6 +91,21 @@ def main() -> int:
             schema={"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]},
         )  # fmt: skip
         checks.append(("JSON output follows the schema", json.loads(reply.text) == {"ok": True}))
+
+        trace = Trace(trace_id=uuid4(), environment="local")
+        trace_ids.append(trace.trace_id)
+        _, resume = read_resume((BACKEND / "app/resume/sample_resume.pdf").read_bytes())
+        profile = extract_profile(
+            gateway, settings, trace, resume, datetime(2026, 12, 30, tzinfo=UTC)
+        )
+        print(f"\nSample resume: {profile}")
+        good = {"Python", "FastAPI", "PostgreSQL"} <= set(profile.skills)
+        checks.append(
+            (
+                "Sample resume gives a correct profile",
+                good and 2.5 <= profile.years_experience <= 3.5,
+            )
+        )
 
         with pool.connection() as conn:
             spans = conn.execute(
