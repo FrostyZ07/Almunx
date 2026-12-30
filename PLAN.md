@@ -7,9 +7,9 @@ Update your row when you start and when you finish. Status is one of: not starte
 | Batch | Status | Agent / branch | Commit | Notes |
 |---|---|---|---|---|
 | 0 Foundations | blocked | main | first commit | Code built; 7 tests pass, including the migration on a temporary Postgres. Waiting on: GitHub remote, host accounts, Render address in `frontend/vercel.json`, Flash-Lite daily limit. Local API port is 8077. After cloning, run `git config core.hooksPath .githooks`. |
-| 1 KB chat | blocked | main | "Batch 1" | Built; 33 tests pass on a fake Gemini. Waiting on `GEMINI_API_KEY` in `.env`: run `uv run python tests/live_check.py` in `backend` (about 6 requests), then mark done. Set `DAILY_MODEL_CALLS` from the real Flash-Lite limit; 400 is a placeholder. Not built: the private code for reopening chats on another device (first on the cut list). |
+| 1 KB chat | blocked | main | "Batch 1" | Built; 33 tests pass on a fake Gemini. Waiting on `GEMINI_API_KEY` in `.env`: run `uv run python tests/live_check.py` in `backend` (about 7 requests), then mark done. Set `DAILY_MODEL_CALLS` from the real Flash-Lite limit; 400 is a placeholder. Not built: the private code for reopening chats on another device (first on the cut list). |
 | 2 Evals + verifier | not started | | | |
-| 3 Resume | not started | | | |
+| 3 Resume | blocked | main | "Batch 3" | Built; 64 tests pass on a fake Gemini. Checked in the browser: upload, wrong file, sample resume, preferences, delete. Waiting on the same live check as Batch 1 (now about 7 requests; includes the sample resume), plus a check of a PDF and a Word file on the live site. |
 | 4 Jobs | not started | | | Needs the MCP link |
 | 5 Feedback + dashboard | not started | | | |
 | 6 Harden + submit | not started | | | |

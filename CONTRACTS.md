@@ -91,6 +91,23 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 - `Message` and `Usage` are typed in `frontend/src/api.ts`. Use its `api()` helper for new calls.
 - **Users:** use `User` from `app/session.py` in routes that save something, and `OptionalUser` in routes that only read. Always filter by the user's id, and answer 404 for things that aren't theirs.
 
+### Resume (Batch 3)
+
+| Call | Returns |
+|---|---|
+| `GET /resume` | `{profile, preferences, free_tier}`; the first two may be null |
+| `POST /resume?conversation_id=&client_message_id=` with the file as the raw body | The same, and adds an upload note and a reply to the chat |
+| `POST /resume/sample` `{conversation_id, client_message_id}` | The same, using the made-up resume |
+| `PUT /resume/preferences` `{role, location, remote}` | The same |
+| `DELETE /resume` | The same, now empty |
+
+- **Batch 4:** read `users.profile` and `users.preferences` with `turn.user_id`. `Profile` and `Preferences` in `app/resume/profile.py` describe them. No profile means the person must be asked for a resume.
+- **Batch 4:** once job search works, update `REPLY` in `app/routes/resume.py` to offer it.
+- **Batch 5:** resume uploads don't add a `turn_analysis` task, because there is no question to label.
+- Never use a normal form upload for resumes. FastAPI writes those to disk when they're over 1 MB.
+- Chat messages hold no resume details, so that deleting a profile really removes them.
+- **Dialogs opened from the composer** must use a portal and stop their forms' submit events, or saving them sends the chat message.
+
 ## Running and testing
 
 - `cd backend; uv run pytest` needs no setup: it starts its own Postgres and uses a fake Gemini. `tests/fake_gemini.py` sits under the real SDK, so requests and replies are still checked. Set `TEST_DATABASE_URL` to test on Neon instead.
@@ -100,4 +117,6 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 
 ## Changes
 
-None yet.
+- **Batch 3:** `require_owner` and `check_user_limits` in `app/routes/chat.py` are now public, for reuse in other routes.
+- **Batch 3:** `AttachButton`'s `onDone` now also refreshes the chat list, so a chat that starts with an upload appears there.
+- **Batch 3:** new setting `GEMINI_FREE_TIER` controls the upload notice. Set it to `false` when credits arrive.
