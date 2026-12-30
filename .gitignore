@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+.venv/
+.pytest_cache/
+node_modules/
+dist/
+*.tsbuildinfo
+.vercel/
+.claude/settings.local.json
