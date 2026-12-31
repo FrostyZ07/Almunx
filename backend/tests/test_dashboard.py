@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -310,3 +311,21 @@ def test_review_queue_closes_and_reopens(person, staff, run_worker, monkeypatch)
 def test_empty_dashboard_works(staff):
     for path in ("overview", "gaps", "conversations", "health", "review"):
         assert staff.get(f"/api/dashboard/{path}").status_code == 200
+
+
+def test_possible_wrong_answers_are_reviewed_before_missing_facts():
+    def item(outcome, human=None, ai=None, similar_gaps=0):
+        return review.ReviewItem(uuid4(), uuid4(), "q", "r", outcome, human, ai, None,
+                                 similar_gaps, datetime.now(UTC))  # fmt: skip
+
+    worst_first = [
+        item("answered", human="unhappy", ai="happy"),
+        item("answered", ai="unhappy"),
+        item("not_in_kb", human="unhappy", similar_gaps=2),
+        item("not_in_kb", ai="neutral", similar_gaps=500),
+        item("not_in_kb", human="happy", ai="unhappy", similar_gaps=10),
+        item("not_in_kb", similar_gaps=1),
+        item("safe_reply", similar_gaps=50),  # that count is about other replies
+    ]
+    scores = [review.urgency(i) for i in worst_first]
+    assert scores == sorted(set(scores), reverse=True)

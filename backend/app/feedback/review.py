@@ -24,8 +24,13 @@ class ReviewItem:
 
 def urgency(item: ReviewItem) -> int:
     """Higher numbers are reviewed first. Items with the same number are shown newest first."""
-    # TODO(human): return a number from item.human, item.ai, item.outcome and item.similar_gaps.
-    return 0
+    feeling = item.human or item.ai
+    if item.outcome == "answered" and feeling == "unhappy":
+        # We gave a confident answer and it went badly, so it may be wrong: the worst failure.
+        return 400 if item.human else 300
+    # Nobody was misled here. Facts that more people miss come first, and unhappy people before others.
+    asked = min(item.similar_gaps, 99) if item.outcome == "not_in_kb" else 0
+    return asked + (100 if feeling == "unhappy" else 0)
 
 
 def open_items(conn: Connection, limit: int = 100) -> list[dict[str, Any]]:
