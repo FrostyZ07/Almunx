@@ -8,6 +8,7 @@ const VERIFICATION = {
 };
 
 const STAGES: Record<string, string> = {
+  retrieve: "Search",
   agent: "Answer",
   verify: "Check",
   turn_analysis: "Labels",

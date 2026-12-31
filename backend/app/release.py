@@ -5,6 +5,7 @@ from psycopg import Connection
 
 from app.agent.kb import KnowledgeBase
 from app.agent.prompt import RULES
+from app.agent.retrieval import CHUNKS, MORE_CHUNKS
 from app.agent.types import Tool
 from app.config import Settings
 
@@ -17,11 +18,14 @@ def current_release(
     Deploying an older version again gives its old number back, so a rollback is easy to see.
     """
     models = {
-        role: getattr(settings, f"model_{role}") for role in ("agent", "verify", "label", "rank")
+        role: getattr(settings, f"model_{role}")
+        for role in ("agent", "verify", "label", "rank", "embed")
     }
     prompt = json.dumps([RULES, [[t.name, t.description, t.parameters] for t in tools]])
     prompt_version = hashlib.sha256(prompt.encode()).hexdigest()[:8]
-    fingerprint = json.dumps([prompt_version, kb.hash, models], sort_keys=True)
+    fingerprint = json.dumps(
+        [prompt_version, kb.hash, models, [CHUNKS, MORE_CHUNKS]], sort_keys=True
+    )
     conn.execute(
         """INSERT INTO releases (fingerprint, prompt_version, kb_hash, models)
            VALUES (%s, %s, %s, %s) ON CONFLICT (fingerprint) DO NOTHING""",

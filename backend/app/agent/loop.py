@@ -3,7 +3,8 @@ import logging
 from typing import Any
 
 from app.agent import verifier
-from app.agent.prompt import history_steps, split_tags, system_prompt
+from app.agent.prompt import NOT_IN_KB_TAG, history_steps, split_tags, system_prompt
+from app.agent.retrieval import CHUNKS, search, search_text
 from app.agent.types import Tool, Turn, TurnResult
 from app.jobs.tools import TOOLS
 from app.llm.gateway import ModelUnavailable
@@ -21,15 +22,21 @@ SAFE_REPLY = (
 
 def run_turn(turn: Turn, tools: list[Tool] = TOOLS) -> TurnResult:
     """Answer the last message in turn.history. Raises ModelUnavailable if Gemini can't be used."""
-    system = system_prompt(turn.kb, turn.now, turn.profile)
+    found = search(turn.gateway, turn.trace, turn.settings, turn.kb, search_text(turn.history))
+    turn.chunks = found[:CHUNKS]
     steps = history_steps(turn.history)
     cards: list[dict[str, Any]] = []
 
-    for _ in range(MAX_DRAFTS):
-        draft = _write_draft(turn, system, steps, tools, cards)
+    for draft_number in range(MAX_DRAFTS):
+        draft = _write_draft(turn, steps, tools, cards)
+        if draft_number == 0 and NOT_IN_KB_TAG in draft and not turn.evidence:
+            # The search may have missed it, so look at more chunks before saying we don't know.
+            turn.chunks = found
+            steps = history_steps(turn.history)
+            draft = _write_draft(turn, steps, tools, cards)
         review = verifier.review(turn, draft)
         if review.problem is None:
-            text, sections, not_in_kb = split_tags(draft, turn.kb)
+            text, sections, not_in_kb = split_tags(draft, {chunk.section for chunk in turn.chunks})
             if not text:
                 raise ModelUnavailable("empty reply")
             outcome = "not_in_kb" if not_in_kb else "answered"
@@ -49,12 +56,12 @@ def run_turn(turn: Turn, tools: list[Tool] = TOOLS) -> TurnResult:
 
 def _write_draft(
     turn: Turn,
-    system: str,
     steps: list[dict[str, Any]],
     tools: list[Tool],
     cards: list[dict[str, Any]],
 ) -> str:
     """Let the model use tools, then return its text. Adds to steps and cards as it goes."""
+    system = system_prompt(turn.chunks, turn.now, turn.profile)
     by_name = {tool.name: tool for tool in tools}
     declared = [
         {"name": t.name, "description": t.description, "parameters": t.parameters} for t in tools

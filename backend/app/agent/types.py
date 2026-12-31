@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from app.agent.kb import KnowledgeBase
+from app.agent.kb import Chunk, KnowledgeBase
 from app.config import Settings
 from app.llm.gateway import Gateway, Trace
 
@@ -23,6 +23,7 @@ class Turn:
     history: list[dict[str, Any]]  # role and text, oldest first, ending with the new message
     user_id: UUID | None = None
     profile: str | None = None
+    chunks: list[Chunk] = field(default_factory=list)  # the parts of kb the model was given
     evidence: list[str] = field(default_factory=list)  # tool results, for the verifier
 
 
