@@ -2,7 +2,7 @@
 
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -11,8 +11,9 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+import httpx2 as httpx
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from google.genai._interactions import APIConnectionError, APIError
 from psycopg_pool import ConnectionPool
 
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 ATTEMPTS = 2
 RETRY_DELAY_S = 1.5
 CALL_TIMEOUT_S = 30.0
+EMBEDDING_SIZE = 768  # must match kb_embeddings
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 NO_USAGE = Usage()
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -108,34 +110,67 @@ class Gateway:
                 "schema": schema,
             }
 
+        def call(timeout_s: float) -> tuple[Any, Usage, str | None]:
+            result = self.client.interactions.create(**request, timeout=timeout_s)
+            finished = result.status in ("completed", "requires_action")
+            return result, _usage(result), None if finished else f"status {result.status}"
+
+        return _reply(self._attempt(trace, stage, model, call))
+
+    def embed(self, trace: Trace, stage: str, *, model: str, texts: list[str]) -> list[list[float]]:
+        """One vector per text, in order. Raises ModelUnavailable."""
+        # Each text needs its own Content: a plain list gives one merged vector for all of them.
+        contents = [types.Content(parts=[types.Part(text=text)]) for text in texts]
+
+        def call(timeout_s: float) -> tuple[Any, Usage, str | None]:
+            result = self.client.models.embed_content(
+                model=model,
+                contents=contents,
+                config=types.EmbedContentConfig(
+                    output_dimensionality=EMBEDDING_SIZE,
+                    http_options=types.HttpOptions(timeout=round(timeout_s * 1000)),
+                ),
+            )
+            vectors = [e.values or [] for e in result.embeddings or []]
+            usable = [len(v) for v in vectors] == [EMBEDDING_SIZE] * len(texts)
+            tokens = result.usage_metadata.prompt_token_count if result.usage_metadata else None
+            if tokens is None:
+                log.warning("No token count for %s, so its cost is recorded as 0", model)
+            return vectors, Usage(input=tokens or 0), None if usable else "wrong embeddings"
+
+        return self._attempt(trace, stage, model, call)
+
+    def _attempt(
+        self,
+        trace: Trace,
+        stage: str,
+        model: str,
+        call: Callable[[float], tuple[Any, Usage, str | None]],
+    ) -> Any:
+        """Run call(timeout_s) -> (result, usage, problem), recording and retrying as needed."""
         for attempt in range(1, ATTEMPTS + 1):
             self._check_daily_cap(model, trace.environment)
             if trace.seconds_left() < 1:
                 raise ModelUnavailable("out of time")
             started = time.monotonic()
             try:
-                result = self.client.interactions.create(
-                    **request, timeout=min(CALL_TIMEOUT_S, trace.seconds_left())
-                )
-            except APIError as error:
-                status = getattr(error, "status_code", None)
+                result, usage, problem = call(min(CALL_TIMEOUT_S, trace.seconds_left()))
+            except (APIError, errors.APIError, httpx.TransportError) as error:
+                status = getattr(error, "status_code", None) or getattr(error, "code", None)
                 name = f"{type(error).__name__} {status or ''}".strip()
                 self._record(trace, stage, model, attempt, started, error=name)
                 log.warning("Gemini call failed: stage=%s %s: %s", stage, name, error)
-                temporary = isinstance(error, APIConnectionError) or status in RETRY_STATUSES
+                no_answer = isinstance(error, (APIConnectionError, httpx.TransportError))
+                temporary = no_answer or status in RETRY_STATUSES
                 if temporary and attempt < ATTEMPTS and trace.seconds_left() > RETRY_DELAY_S + 1:
                     time.sleep(RETRY_DELAY_S)
                     continue
                 raise ModelUnavailable(name) from error
 
-            usage = _usage(result)
-            if result.status not in ("completed", "requires_action"):
-                self._record(
-                    trace, stage, model, attempt, started, usage, error=f"status {result.status}"
-                )
-                raise ModelUnavailable(f"status {result.status}")
-            self._record(trace, stage, model, attempt, started, usage)
-            return _reply(result)
+            self._record(trace, stage, model, attempt, started, usage, error=problem)
+            if problem:
+                raise ModelUnavailable(problem)
+            return result
         raise AssertionError("unreachable")
 
     @contextmanager

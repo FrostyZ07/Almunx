@@ -22,11 +22,12 @@ class Settings(BaseSettings):
     alumnx_mcp_url: SecretStr = SecretStr("")
     dashboard_passcode: SecretStr = SecretStr("")
 
-    model_agent: str = "gemini-3.5-flash-lite"
-    model_verify: str = "gemini-3.5-flash-lite"
-    model_label: str = "gemini-3.5-flash-lite"
-    model_rank: str = "gemini-3.5-flash-lite"
-    model_judge: str = "gemini-3.8-flash"
+    model_agent: str = "gemini-3.1-flash-lite"
+    model_verify: str = "gemini-3.1-flash-lite"
+    model_label: str = "gemini-3.1-flash-lite"
+    model_rank: str = "gemini-3.1-flash-lite"
+    model_judge: str = "gemini-3.1-flash-lite"
+    model_embed: str = "gemini-embedding-2"
 
     # On the free tier Google may use content to improve its products, so uploads show a warning.
     gemini_free_tier: bool = True
