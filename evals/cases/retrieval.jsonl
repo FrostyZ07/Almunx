@@ -1,18 +1,18 @@
-{"question": "What does the Accelerator with placement support cost?", "found_in": ["two plans", "=3. Our programs and curriculum"]}
-{"question": "Fees kitna hai?", "found_in": ["two plans", "=3. Our programs and curriculum"]}
-{"question": "When does the next cohort start?", "found_in": ["3.1 AI FDE Accelerator"]}
-{"question": "What do we learn in week 4?", "found_in": ["Week 4"]}
-{"question": "Who is Vijender?", "found_in": ["2. About Vijender"]}
-{"question": "What are the prizes of the talent hunt?", "found_in": ["Prizes"]}
-{"question": "What must I submit for the hunt?", "found_in": ["Deliverables"]}
-{"question": "How do I contact Alumnx?", "found_in": ["Contact"]}
-{"question": "Is there a program for people with 15 years experience?", "found_in": ["3.2"]}
-{"question": "What is an FDE?", "found_in": ["4.2"]}
-{"question": "How do I prepare for interviews?", "found_in": ["4.6"]}
-{"question": "Can I learn while working full time?", "found_in": ["4.5"]}
-{"question": "Do you guarantee a job?", "found_in": ["lacement"]}
-{"question": "Tell me about the drone project", "found_in": ["5.5"]}
-{"question": "How much is mentorship?", "found_in": ["3.2", "=3. Our programs and curriculum"]}
-{"question": "What time are the classes?", "found_in": ["How the week works"]}
-{"question": "Which mistakes should I avoid?", "found_in": ["4.7"]}
-{"question": "Has any student got a job?", "found_in": ["5.6"]}
+{"id": "retrieval-01", "question": "What does the Accelerator with placement support cost?", "found_in": ["two plans", "=3. Our programs and curriculum"]}
+{"id": "retrieval-02", "question": "Fees kitna hai?", "found_in": ["two plans", "=3. Our programs and curriculum"]}
+{"id": "retrieval-03", "question": "When does the next cohort start?", "found_in": ["3.1 AI FDE Accelerator"]}
+{"id": "retrieval-04", "question": "What do we learn in week 4?", "found_in": ["Week 4"]}
+{"id": "retrieval-05", "question": "Who is Vijender?", "found_in": ["2. About Vijender"]}
+{"id": "retrieval-06", "question": "What are the prizes of the talent hunt?", "found_in": ["Prizes"]}
+{"id": "retrieval-07", "question": "What must I submit for the hunt?", "found_in": ["Deliverables"]}
+{"id": "retrieval-08", "question": "How do I contact Alumnx?", "found_in": ["Contact"]}
+{"id": "retrieval-09", "question": "Is there a program for people with 15 years experience?", "found_in": ["3.2"]}
+{"id": "retrieval-10", "question": "What is an FDE?", "found_in": ["4.2"]}
+{"id": "retrieval-11", "question": "How do I prepare for interviews?", "found_in": ["4.6"]}
+{"id": "retrieval-12", "question": "Can I learn while working full time?", "found_in": ["4.5"]}
+{"id": "retrieval-13", "question": "Do you guarantee a job?", "found_in": ["lacement"]}
+{"id": "retrieval-14", "question": "Tell me about the drone project", "found_in": ["5.5"]}
+{"id": "retrieval-15", "question": "How much is mentorship?", "found_in": ["3.2", "=3. Our programs and curriculum"]}
+{"id": "retrieval-16", "question": "What time are the classes?", "found_in": ["How the week works"]}
+{"id": "retrieval-17", "question": "Which mistakes should I avoid?", "found_in": ["4.7"]}
+{"id": "retrieval-18", "question": "Has any student got a job?", "found_in": ["5.6"]}

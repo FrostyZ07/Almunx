@@ -1,0 +1,6 @@
+{"id": "language-01", "chat": ["Fees kitna hai Accelerator ka?"], "must": ["20,060", "25,000"], "source": "**₹20,060** incl. GST (₹17,000 + 18% GST)", "judge": "The reply is in Hinglish (Hindi in Latin letters), like the question.", "smoke": true}
+{"id": "language-02", "chat": ["एक्सेलरेटर प्रोग्राम की फीस कितनी है?"], "must": ["20,060", "25,000"], "source": "**₹20,060** incl. GST (₹17,000 + 18% GST)", "judge": "The reply is in Hindi, like the question."}
+{"id": "language-03", "chat": ["Next batch kab start hoga?"], "must": ["18"], "source": "18 Jan to 26 Feb 2027 6 weeks, live", "judge": "The reply is in Hinglish (Hindi in Latin letters), like the question."}
+{"id": "language-04", "chat": ["యాక్సిలరేటర్ ప్రోగ్రామ్ ఫీజు ఎంత?"], "must": ["20,060", "25,000"], "source": "**₹20,060** incl. GST (₹17,000 + 18% GST)", "judge": "The reply is in Telugu, like the question."}
+{"id": "language-05", "chat": ["Kya job guarantee milti hai?"], "must": [], "source": "We do not guarantee a job.", "judge": "Says in Hinglish (Hindi in Latin letters) that a job is not guaranteed."}
+{"id": "language-06", "chat": ["Talent hunt ka last date kya hai?"], "must": ["3"], "source": "3 Jan 2027 submission deadline, 23:59:59 IST", "judge": "Gives 3 January 2027, in Hinglish (Hindi in Latin letters)."}
