@@ -27,15 +27,16 @@ Every Gemini and jobs portal call goes through it. Never call either directly.
 ```python
 gateway.generate(trace, stage, *, model, system, input,
                  tools=None, schema=None, thinking=None, max_output_tokens=2048) -> ModelReply
+gateway.embed(trace, stage, *, model, texts) -> list[list[float]]   # one vector per text
 with gateway.tool_span(trace, "job_search"): ...   # for non-model calls
 ```
 
 - **Input:** a string, or Interactions API steps. `history_steps()` makes them from messages.
 - **JSON output:** pass a JSON Schema as `schema`, then parse `reply.text` and validate it.
 - **Failure:** raises `ModelUnavailable` after one retry. `DailyCapReached` is a kind of `ModelUnavailable`.
-- **Stages:** `agent`, `verify`, `turn_analysis`, `resume_extract`, `job_search`, `job_rank`. Evals add `judge`.
+- **Stages:** `retrieve`, `kb_index`, `agent`, `verify`, `turn_analysis`, `resume_extract`, `job_search`, `job_rank`. Evals add `judge`.
 - **Time:** a `Trace` allows 90 seconds in total for all its calls. Background work makes its own `Trace` with the same `trace_id`, so its cost still counts towards that query.
-- **Models** come from `settings.model_agent`, `model_verify`, `model_label`, `model_rank` and `model_judge`.
+- **Models** come from `settings.model_agent`, `model_verify`, `model_label`, `model_rank`, `model_judge` and `model_embed`.
 - **Evals** use `environment="eval"` and a client made with `GEMINI_EVAL_API_KEY`.
 
 Never put resume text, message text or the MCP link in a span, a log line or an exception that gets logged.
@@ -44,17 +45,21 @@ Never put resume text, message text or the MCP link in a span, a log line or an 
 
 `run_turn(turn, tools=TOOLS) -> TurnResult` answers the last message in `turn.history`. It saves no messages, so evals can call it directly. Shapes are in `types.py`.
 
+- **Retrieval:** every turn searches first. The model gets the 5 closest chunks (`turn.chunks`), or 10 on a second look when the draft says `[NOT IN KB]` and no tool was used. Check drafts against `turn.chunks`, not the whole `turn.kb`.
+- **Chunks** come from `kb.chunks`. `kb/conflicts.json` holds facts on which Alumnx's documents disagree; each note is added to the chunk it concerns. After a KB refresh, `test_conflicting_dates_travel_with_their_chunk` fails if a note no longer matches anything.
+- **Search on its own:** `search(gateway, trace, settings, kb, text)` in `app/agent/retrieval.py`. Draft cases are in `evals/cases/retrieval.jsonl`; the user hasn't checked the expected answers yet.
 - **Swapping facts or dates in evals:** pass your own `KnowledgeBase(text)` as `turn.kb`, and your own `turn.now`.
-- **Tags:** the model writes `[KB 3.1]` after facts and `[NOT IN KB]` when it can't answer. `split_tags()` removes them and drops section numbers that don't exist.
+- **Tags:** the model writes `[KB 3.1]` after facts and `[NOT IN KB]` when it can't answer. `split_tags()` removes them and drops sections the model wasn't given.
 - **Review:** return a `problem` to block a draft. The loop asks for one rewrite, then sends `SAFE_REPLY`. With no problem, set `verification` to `verified`, `skipped`, or `unverified` if the verifier itself failed.
 - **Tools:** `run(turn, arguments) -> ToolResult(data, cards)`. The model sees `data`; the user sees `cards`. Tool results are added to `turn.evidence` for the verifier. If a tool raises, the model is told it isn't working. At most 3 tool steps per draft.
 - **After a rewrite** the model may call a tool again, which adds its cards a second time. Batch 4 must remove duplicates by job id.
 
 ## Database
 
-Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
+Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. `011`: `kb_embeddings`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
 
 - **`spans.trace_id` is the user message's `id`.** A reply points to the same message through `messages.reply_to`.
+- `kb_index` spans have their own `trace_id` and no conversation, so preparing the KB is never charged to a question.
 - `input_tokens` includes `cached_tokens`. `output_tokens` excludes `thinking_tokens`.
 - `spans.environment` is `local`, `production` or `eval`. User analytics must leave out `eval`.
 - `outcome = 'not_in_kb'` marks a knowledge gap.
@@ -117,6 +122,9 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 
 ## Changes
 
+- **Batch 1b:** the model no longer gets the whole Knowledge Base. `system_prompt()` takes chunks, `split_tags()` takes the allowed section numbers, and `Turn` has `chunks`.
+- **Batch 1b:** all models are now `gemini-3.1-flash-lite`, including the judge, plus `gemini-embedding-2`.
+- **Batch 4:** add the tool rules from the prompt we sent Alumnx (when to use each tool, never invent a job) to `RULES`. They were left out because the tools don't exist yet.
 - **Batch 3:** `require_owner` and `check_user_limits` in `app/routes/chat.py` are now public, for reuse in other routes.
 - **Batch 3:** `AttachButton`'s `onDone` now also refreshes the chat list, so a chat that starts with an upload appears there.
 - **Batch 3:** new setting `GEMINI_FREE_TIER` controls the upload notice. Set it to `false` when credits arrive.

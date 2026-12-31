@@ -396,10 +396,10 @@ If time runs short, cut in this order: private chat code, Health tab, trend char
 
 ## 17. Retrieval
 
-Design only: the code still sends the whole Knowledge Base until Batch 1b is built.
+Built in Batch 1b. Search quality hasn't been measured with real embeddings yet.
 
-- **Chunks:** split at every heading, about 50 chunks averaging 180 tokens (estimated as bytes / 4). Each keeps its heading path and section number. Tables stay whole, except the curriculum, which becomes one chunk per week with its header repeated. No overlap.
-- **Store:** `pgvector` in Neon, 768 dimensions from `gemini-embedding-2`, tagged with the KB hash. Exact search, no index.
+- **Chunks:** split at every heading, about 50 chunks averaging 180 tokens (estimated as bytes / 4). Each keeps its heading path and section number. Tables stay whole, except the curriculum, which becomes one chunk per week with its header repeated, plus an overview of all six weeks, because 5 chunks can't hold 6 weeks. No overlap.
+- **Store:** `pgvector` in Neon, 768 dimensions from `gemini-embedding-2`, keyed by a hash of the chunk's text, so an edit re-embeds only what changed. Exact search, no index.
 - **Search:** embed the message with the user's previous question and take the 5 closest chunks. If the reply is tagged `[NOT IN KB]`, search once more with 10 before accepting it.
 - **Always runs:** retrieval is a step in code, not a tool, so the model can't skip it. The verifier sees the same chunks.
 - **Known conflicts:** where Alumnx documents disagree, such as the hunt dates in section 14, a hand-written note is stored with the related chunk, and the reply gives both versions with their sources.
