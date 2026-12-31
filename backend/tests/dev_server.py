@@ -41,8 +41,18 @@ PROFILE = {
 }
 
 
+def labels(message: str) -> dict:
+    kinds = {"fee": "fees_and_plans", "refund": "fees_and_plans", "hunt": "talent_hunt"}
+    kind = next((kind for word, kind in kinds.items() if word in message), "other")
+    feeling = "unhappy" if "useless" in message else "happy" if "thank" in message else "neutral"
+    reaction = "none" if feeling == "neutral" else feeling
+    return {"question_type": kind, "feeling": feeling, "reaction": reaction}
+
+
 def answer(request: dict) -> dict | int:
     time.sleep(1)
+    if "question_type" in json.dumps(request.get("response_format", {})):
+        return text_reply(json.dumps(labels(json.loads(request["input"])["new_message"].lower())))
     if isinstance(request["input"], str):
         return text_reply(json.dumps(PROFILE))
     question = request["input"][-1]["content"][0]["text"].lower()
@@ -73,6 +83,7 @@ def main() -> None:
     settings = get_settings()
     settings.environment = "local"
     settings.database_url = type(settings.database_url)(server.get_uri())
+    settings.dashboard_passcode = type(settings.database_url)("offline-demo")
     migrate(server.get_uri())
     fake = FakeGemini(default=answer)
     gateway.create_client = lambda key: fake.client()
