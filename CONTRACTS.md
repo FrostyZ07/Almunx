@@ -56,7 +56,7 @@ Never put resume text, message text or the MCP link in a span, a log line or an 
 
 ## Database
 
-Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. `011`: `kb_embeddings`. `050`: `feedback`, `question_labels`, `review_decisions`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
+Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. `011`: `kb_embeddings`. `020`: `eval_runs`, `eval_results`. `050`: `feedback`, `question_labels`, `review_decisions`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
 
 - **`spans.trace_id` is the user message's `id`.** A reply points to the same message through `messages.reply_to`.
 - `kb_index` spans have their own `trace_id` and no conversation, so preparing the KB is never charged to a question.
@@ -127,19 +127,32 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 - **Labels** are made in `app/feedback/labels.py` by the worker. A message also corrects the AI label of the reply before it.
 - **The review queue isn't stored.** It comes from ratings and outcomes; only decisions are saved, in `review_decisions`. `urgency()` in `app/feedback/review.py` sets the order.
 - **New background work:** add a `kind` in `worker.run_one`. Tasks get 3 attempts. `last_error` holds only the error's type, never chat text.
-- **Batch 2:** show eval results on the "Quality and health" page, and write the sentiment and question-type cases (30).
 - **Batch 4:** "Not relevant" with a reason on job cards is still to do, with its table.
 - **Offline passcode:** `offline-demo`. The offline app labels messages containing "useless" as unhappy and "thank" as happy.
+
+### Reply check and evals (Batch 2)
+
+- **Order of checks:** `checks.find_problem` first (numbers from 13 up, links, email addresses, section tags; no model call), then one model call that compares the reply with the same evidence. If that call breaks, the reply goes out as `unverified`.
+- **Evidence** is `turn.chunks`, `turn.evidence`, `turn.profile`, the chat, our contact details and today's date. **Batch 4:** anything a job reply may state must be in the tool's `data`, or it gets blocked.
+- **Which replies skip the model call:** `needs_model_check()` in `app/agent/verifier.py`.
+- **Cases:** `evals/cases/*.jsonl`. `source` must be an exact quote from the Knowledge Base. After an edit, run `run.py review` to update `evals/REVIEW.md`; a test checks this.
+- **Approval:** `run.py approve <set>` records that a person checked a set. Only the user decides that. Editing a case withdraws it, and results show how many cases are still drafts.
+- **Adding a set** (Batches 4 and 6): add it to `SETS` in `cases.py`, answer it in `Runner._answer`, and add its gate in `_gates`.
+- **Results:** `eval_runs.summary` is what the dashboard shows. `eval_results` has every reply and the reason it passed or failed.
+- **Database:** evals use `DATABASE_URL`, or a private local database without one.
+- **In tests,** `FakeGemini` keeps reply checks apart in `checked`. They pass unless you queue a problem in `verdicts`.
 
 ## Running and testing
 
 - `cd backend; uv run pytest` needs no setup: it starts its own Postgres and uses a fake Gemini. `tests/fake_gemini.py` sits under the real SDK, so requests and replies are still checked. Set `TEST_DATABASE_URL` to test on Neon instead.
 - **Offline app:** the `api-offline` and `web` entries in `.claude/launch.json`. Replies are scripted; a message containing "fail" makes Gemini fail.
-- **Before committing:** `uv run ruff check app tests`, `uv run ruff format app tests`, and `npm run build` in `frontend`.
+- **Before committing:** `uv run ruff check app tests ../evals`, `uv run ruff format app tests ../evals`, and `npm run build` in `frontend`.
+- **Evals:** `uv run python ../evals/run.py` in `backend`. The top of that file lists every option. They need a real Gemini key, and use its quota: about 520 requests for everything, about 190 with `--smoke`.
 - **Refreshing the KB:** `uv run --no-project scripts/update_kb.py` from the root, then read the diff.
 
 ## Changes
 
+- **Batch 2:** `settings.verify_replies` (evals only) turns the reply check off. `label_turn` is split, so evals can call `classify` directly. The release number now also depends on the checker's instructions.
 - **Batch 5:** `Message` has a new field, `feedback`: the person's own rating. `FeedbackButtons` receives it as `saved`.
 - **Batch 5:** `_with_usage` in `app/routes/chat.py` is now `with_details`, and is public.
 - **Batch 5:** the welcome message says that the Alumnx team may read chats.
