@@ -42,12 +42,27 @@ export interface ChatSummary {
 
 export type StaffMessage = Message & { ai_feeling: Feeling | null };
 
+export interface EvalRun {
+  id: number;
+  variant: string;
+  smoke: boolean;
+  started_at: string;
+  summary: {
+    sets: Record<string, { passed: number; failed: string[]; total: number }>;
+    gates: { name: string; value: string; target: string; passed: boolean | null }[];
+    complete: boolean;
+    unapproved: number;
+    cost_per_question: number | null;
+  };
+}
+
 export interface Health {
   calls: { stage: string; calls: number; errors: number }[];
   median_ms: number | null;
   p95_ms: number | null;
   replies: { outcome: string | null; verification: string | null; count: number }[];
   tasks: Partial<Record<"queued" | "running" | "done" | "failed", number>>;
+  evals: EvalRun[];
 }
 
 export const get = <T>(path: string) => api<T>(`/dashboard/${path}`);

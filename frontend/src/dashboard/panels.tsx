@@ -4,6 +4,8 @@ import {
   FEELINGS,
   TYPES,
   usd,
+  when,
+  type EvalRun,
   type FeelingCounts,
   type Gap,
   type Health,
@@ -191,7 +193,58 @@ export function HealthPanel({ data }: { data: Health }) {
           </table>
         </Card>
       </div>
-      <p className="note">Test results will appear here once the evals are built.</p>
+      {data.evals.length === 0 && <p className="note">No test runs yet.</p>}
+      {data.evals.map((run) => (
+        <TestRun key={run.id} run={run} />
+      ))}
     </>
+  );
+}
+
+const VARIANTS: Record<string, string> = {
+  no_verifier: "reply check off",
+  swapped_fee: "fee changed on purpose, must pass",
+  no_fees: "fees removed on purpose, must fail",
+  no_refusal_rule: "“I don't know” rule removed on purpose",
+};
+
+function TestRun({ run }: { run: EvalRun }) {
+  const { summary } = run;
+  const notes = [
+    run.smoke && "Short run with the riskiest cases only.",
+    !summary.complete && "Not finished, so some targets aren't decided yet.",
+    summary.unapproved > 0 && `Draft: ${plural(summary.unapproved, "expected answer")} not checked by a person yet.`,
+    summary.cost_per_question !== null && `Cost per question: ${usd(summary.cost_per_question)}.`,
+  ].filter(Boolean);
+  const failed = Object.values(summary.sets).flatMap((set) => set.failed);
+  return (
+    <Card
+      title={`Test run ${run.id}, ${when(run.started_at)}${run.variant === "normal" ? "" : `: ${VARIANTS[run.variant] ?? run.variant}`}`}
+      note={notes.join(" ")}
+    >
+      <div className="table-scroll">
+        <table className="plain-table">
+          <thead>
+            <tr>
+              <th>Measure</th>
+              <th>Result</th>
+              <th>Target</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.gates.map((gate) => (
+              <tr key={gate.name}>
+                <th scope="row">{gate.name}</th>
+                <td>{gate.value}</td>
+                <td>{gate.target}</td>
+                <td>{gate.passed === null ? "Not finished" : gate.passed ? "✓ Met" : "✗ Not met"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {failed.length > 0 && <p className="note">Failed: {failed.join(", ")}</p>}
+    </Card>
   );
 }

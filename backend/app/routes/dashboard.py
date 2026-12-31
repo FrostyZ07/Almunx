@@ -226,11 +226,16 @@ def health(pool: Pool, days: Days = 7) -> dict[str, Any]:
         tasks = conn.execute(
             "SELECT status, count(*)::int AS count FROM tasks GROUP BY status"
         ).fetchall()
+        evals = conn.execute(
+            """SELECT id, variant, smoke, started_at, summary FROM eval_runs
+               WHERE summary IS NOT NULL ORDER BY id DESC LIMIT 5"""
+        ).fetchall()
     return {
         "calls": calls,
         **times,
         "replies": replies,
         "tasks": {row["status"]: row["count"] for row in tasks},
+        "evals": evals,
     }
 
 
