@@ -68,7 +68,7 @@ def list_messages(conversation_id: UUID, user_id: OptionalUser, pool: Pool) -> l
         rows = conn.execute(
             MESSAGES_SQL + "WHERE conversation_id = %s ORDER BY created_at", (conversation_id,)
         ).fetchall()
-        return _with_usage(conn, rows)
+        return with_details(conn, rows)
 
 
 @router.get("/conversations/{conversation_id}/usage")
@@ -85,7 +85,7 @@ def send_message(body: NewMessage, user_id: User, pool: Pool, request: Request) 
     with pool.connection() as conn:
         message_id, saved_reply = _accept(conn, body, user_id, settings)
         if saved_reply:
-            return _with_usage(conn, [saved_reply])[0]
+            return with_details(conn, [saved_reply])[0]
         turn = _prepare(conn, body, message_id, user_id, settings, request)
 
     # No database connection is held while the model thinks.
@@ -198,7 +198,7 @@ def _save_reply(conn: Connection, turn: Turn, result: TurnResult) -> dict[str, A
         (json.dumps({"message_id": str(turn.trace.trace_id)}),),
     )
     reply.pop("conversation_id")
-    return _with_usage(conn, [reply])[0]
+    return with_details(conn, [reply])[0]
 
 
 def _title(text: str) -> str:
@@ -241,11 +241,19 @@ def _usage(conn: Connection, column: str, value: UUID) -> dict[str, Any]:
     return {**total, "stages": stages}
 
 
-def _with_usage(conn: Connection, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add section titles and token use to each reply."""
+def with_details(conn: Connection, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Add section titles, token use and the person's own rating to each reply."""
     titles = load_kb().sections
+    ratings = {
+        row["message_id"]: row["label"]
+        for row in conn.execute(
+            "SELECT message_id, label FROM feedback WHERE source = 'human' AND message_id = ANY(%s)",
+            ([message["id"] for message in messages],),
+        )
+    }
     for message in messages:
         message["sections"] = [{"id": s, "title": titles.get(s, "")} for s in message["sections"]]
+        message["feedback"] = ratings.get(message["id"])
         message["usage"] = (
             _usage(conn, "trace_id", message["reply_to"]) if message["reply_to"] else None
         )
