@@ -7,7 +7,7 @@ const VERIFICATION = {
   failed: "Didn't pass the check, so a safe reply was sent",
 };
 
-const STAGES: Record<string, string> = {
+export const STAGES: Record<string, string> = {
   retrieve: "Search",
   agent: "Answer",
   verify: "Check",
@@ -15,6 +15,7 @@ const STAGES: Record<string, string> = {
   resume_extract: "Resume",
   job_search: "Job search",
   job_rank: "Job ranking",
+  kb_index: "Preparing the Knowledge Base",
 };
 
 const usd = (value: number) => `$${value.toFixed(value < 0.01 ? 5 : 4)}`;

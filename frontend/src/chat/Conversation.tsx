@@ -105,6 +105,7 @@ export function Conversation({ id, isNew, status, onBack, onChange }: Props) {
           <div className="welcome">
             <p className="notice">
               Hi! I'm an AI assistant. Ask me about Alumnx programs, fees, dates or AI careers.
+              The Alumnx team may read chats to improve the answers.
             </p>
             {SUGGESTIONS.map((suggestion) => (
               <button key={suggestion} type="button" onClick={() => chat.send(suggestion)}>

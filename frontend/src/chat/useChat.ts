@@ -15,6 +15,7 @@ function draftMessage(message: NewMessage): Message {
     release_id: null,
     created_at: new Date().toISOString(),
     usage: null,
+    feedback: null,
   };
 }
 

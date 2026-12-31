@@ -13,6 +13,8 @@ export interface Usage extends Omit<StageUsage, "stage"> {
   stages: StageUsage[];
 }
 
+export type Feeling = "happy" | "neutral" | "unhappy";
+
 export interface Message {
   id: string;
   role: "user" | "assistant";
@@ -26,6 +28,7 @@ export interface Message {
   release_id: number | null;
   created_at: string;
   usage: Usage | null;
+  feedback: Feeling | null;
 }
 
 export interface Conversation {

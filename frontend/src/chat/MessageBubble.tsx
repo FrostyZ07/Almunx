@@ -48,7 +48,7 @@ export function MessageBubble({ message, sendState, error, onRetry }: Props) {
           <ReplyInfo message={message} />
         </div>
       )}
-      {isReply && <FeedbackButtons messageId={message.id} />}
+      {isReply && <FeedbackButtons messageId={message.id} saved={message.feedback} />}
       {sendState === "failed" && (
         <p className="send-error" role="alert">
           {error ?? "This message has no reply yet."}{" "}
