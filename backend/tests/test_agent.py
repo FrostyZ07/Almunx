@@ -5,7 +5,7 @@ import pytest
 from fake_gemini import text_reply, tool_reply
 
 from app.agent import verifier
-from app.agent.kb import KnowledgeBase, load_kb
+from app.agent.kb import Chunk, load_kb
 from app.agent.loop import SAFE_REPLY, run_turn
 from app.agent.prompt import split_tags, system_prompt
 from app.agent.types import Review, Tool, ToolResult, Turn
@@ -39,16 +39,16 @@ def test_kb_snapshot_is_whole():
     assert "base64" not in kb.text
 
 
-def test_prompt_starts_with_kb_and_ends_with_the_indian_date():
-    prompt = system_prompt(KnowledgeBase("FACTS\n"), NOW)
-    assert prompt.startswith("<knowledge_base>\nFACTS")
-    assert prompt.endswith("Today is Thursday, 31 December 2026, in India.")
+def test_prompt_has_the_indian_date_and_labelled_chunks():
+    prompt = system_prompt([Chunk("3.1", "Programs > Plans", "FACTS")], NOW)
+    assert "Today is Thursday, 31 December 2026, in India." in prompt
+    assert prompt.endswith("<knowledge_base>\n[KB 3.1] Programs > Plans\nFACTS\n</knowledge_base>")
 
 
-def test_tags_are_removed_and_made_up_sections_dropped():
+def test_tags_are_removed_and_sections_not_given_are_dropped():
     draft = "It costs ₹20,060 [KB 3.1].\n\nAnd more. [KB 3.1] [KB 9.9]"
-    assert split_tags(draft, load_kb()) == ("It costs ₹20,060.\n\nAnd more.", ["3.1"], False)
-    assert split_tags("I don't know. [NOT IN KB]", load_kb()) == ("I don't know.", [], True)
+    assert split_tags(draft, {"3.1", "6"}) == ("It costs ₹20,060.\n\nAnd more.", ["3.1"], False)
+    assert split_tags("I don't know. [NOT IN KB]", set()) == ("I don't know.", [], True)
 
 
 def test_tool_result_goes_back_to_the_model(turn, gemini):

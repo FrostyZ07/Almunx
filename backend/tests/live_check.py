@@ -1,4 +1,4 @@
-"""Check the things only real Gemini can prove. Uses about 7 requests.
+"""Check the things only real Gemini can prove. Uses about 8 model and 25 embedding requests.
 
 Run by hand: uv run python tests/live_check.py
 """
@@ -22,6 +22,7 @@ def main() -> int:
 
     from app.agent.kb import load_kb
     from app.agent.loop import run_turn
+    from app.agent.retrieval import CHUNKS, search
     from app.agent.types import Tool, ToolResult, Turn
     from app.config import get_settings
     from app.db import create_pool
@@ -70,6 +71,21 @@ def main() -> int:
         checks.append(("Follow-up uses the conversation", "20,060" in follow.text))
         trap = ask("Tell me about the refund policy")
         checks.append(("Missing fact is marked not in KB", trap.outcome == "not_in_kb"))
+
+        # The expected chunks in this file are drafts until the user has checked them.
+        cases = (BACKEND.parent / "evals/cases/retrieval.jsonl").read_text(encoding="utf-8")
+        ranks = []
+        for case in map(json.loads, cases.splitlines()):
+            trace = Trace(trace_id=uuid4(), environment="local")
+            found = search(gateway, trace, settings, load_kb(), case["question"])
+            right = [i for i, c in enumerate(found, 1) if _is_right(c.path, case["found_in"])]
+            ranks.append(right[0] if right else None)
+            if not right or right[0] > CHUNKS:
+                print(f"Search: rank {ranks[-1]} for {case['question']}")
+        top = sum(1 for rank in ranks if rank and rank <= CHUNKS)
+        print(f"Search: right chunk in the top {CHUNKS} for {top} of {len(ranks)}, "
+              f"in the top 10 for {sum(1 for rank in ranks if rank)}")  # fmt: skip
+        checks.append(("Search finds the right chunk for at least 16 of 18", top >= 16))
 
         calls = []
 
@@ -140,6 +156,11 @@ def main() -> int:
     for name, passed in checks:
         print("PASS" if passed else "FAIL", name)
     return 0 if all(passed for _, passed in checks) else 1
+
+
+def _is_right(path: str, expected: list[str]) -> bool:
+    """Expected values are parts of a chunk's path. With "=" first, the whole path must match."""
+    return any(path == e[1:] if e.startswith("=") else e in path for e in expected)
 
 
 if __name__ == "__main__":

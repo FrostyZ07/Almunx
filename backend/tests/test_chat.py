@@ -16,11 +16,11 @@ def message(text="Hi", conversation_id=None, client_message_id=None):
 def test_history_survives_and_context_is_sent(new_browser, gemini):
     browser, chat = new_browser(), uuid4()
     gemini.replies = [text_reply("It costs ₹20,060. [KB 3.1]"), text_reply("₹25,000. [KB 3.1]")]
-    first = browser.post("/api/messages", json=message("Fees?", chat)).json()
+    first = browser.post("/api/messages", json=message("AI FDE Accelerator plans?", chat)).json()
     browser.post("/api/messages", json=message("And the other plan?", chat))
     assert first["sections"] == [{"id": "3.1", "title": "AI FDE Accelerator"}]
     assert [s["content"][0]["text"] for s in gemini.requests[1]["input"]] == [
-        "Fees?",
+        "AI FDE Accelerator plans?",
         "It costs ₹20,060.",
         "And the other plan?",
     ]
@@ -28,7 +28,7 @@ def test_history_survives_and_context_is_sent(new_browser, gemini):
     reopened = new_browser()
     reopened.cookies = browser.cookies
     [listed] = reopened.get("/api/conversations").json()
-    assert (listed["title"], listed["last_message"]) == ("Fees?", "₹25,000.")
+    assert (listed["title"], listed["last_message"]) == ("AI FDE Accelerator plans?", "₹25,000.")
     saved = reopened.get(f"/api/conversations/{chat}/messages").json()
     assert [m["role"] for m in saved] == ["user", "assistant", "user", "assistant"]
 
@@ -52,9 +52,13 @@ def test_costs_add_up_from_calls_to_query_to_conversation(new_browser, gemini, p
     total = browser.get(f"/api/conversations/{chat}/usage").json()
     with pool.connection() as conn:
         spans = conn.execute(
-            "SELECT count(*)::int AS calls, sum(cost_usd)::float8 AS cost FROM spans"
+            # Preparing the Knowledge Base belongs to no one's question.
+            """SELECT count(*)::int AS calls, sum(cost_usd)::float8 AS cost FROM spans
+               WHERE stage <> 'kb_index'"""
         ).fetchone()
-    assert spans["calls"] == total["calls"] == sum(r["usage"]["calls"] for r in replies) == 4
+    assert (
+        spans["calls"] == total["calls"] == sum(r["usage"]["calls"] for r in replies) == 7
+    )  # 3 searches, 3 answers, 1 failure
     assert spans["cost"] == pytest.approx(total["cost_usd"])
     assert spans["cost"] == pytest.approx(sum(r["usage"]["cost_usd"] for r in replies))
     for usage in (total, *(r["usage"] for r in replies)):
