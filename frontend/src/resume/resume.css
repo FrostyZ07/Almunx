@@ -1,0 +1,62 @@
+.attach-button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+}
+.attach-button:hover { background: #e2e6e9; }
+
+.resume-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--text);
+}
+.resume-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+
+.resume-panel { display: grid; gap: 14px; padding: 20px; line-height: 1.45; }
+.resume-panel header { display: flex; align-items: center; justify-content: space-between; }
+.resume-panel h2 { font-size: 18px; }
+.resume-panel h3 { margin-top: 10px; font-size: 14px; }
+.resume-panel section, .preferences { display: grid; gap: 12px; }
+.resume-panel [role="status"]:empty { display: none; }
+.resume-panel .hint { color: var(--muted); font-size: 13px; }
+.resume-panel .link { padding: 6px; border: 0; background: none; text-decoration: underline; }
+.resume-notice { padding: 10px 12px; border-radius: 8px; background: #fff4d6; }
+.resume-error { color: #b3261e; }
+
+.resume-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.resume-actions span { flex-basis: 100%; }
+.resume-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #aab4ba;
+  border-radius: 20px;
+  background: #fff;
+}
+.resume-actions .primary { border-color: var(--green); background: var(--green); color: #fff; }
+.resume-actions .danger { border-color: #b3261e; color: #b3261e; }
+.resume-actions button:disabled { opacity: 0.5; }
+
+.preferences label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.preferences input, .preferences select {
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid #aab4ba;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.profile { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.profile summary { cursor: pointer; font-weight: 600; }
+.profile ul { padding-left: 18px; }
