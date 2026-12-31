@@ -12,7 +12,7 @@ Update your row when you start and when you finish. Status is one of: not starte
 | 2 Evals + verifier | not started | | | |
 | 3 Resume | blocked | main | "Batch 3" | Built; 64 tests pass on a fake Gemini. Checked in the browser: upload, wrong file, sample resume, preferences, delete. Waiting on the same live check as Batch 1 (now about 8 model and 25 embedding requests; includes the sample resume), plus a check of a PDF and a Word file on the live site. |
 | 4 Jobs | not started | | | Needs the MCP link |
-| 5 Feedback + dashboard | not started | | | |
+| 5 Feedback + dashboard | blocked | batch-5-dashboard | "Batch 5" | Built on 31 Dec; 95 tests pass on a fake Gemini, dashboard totals match direct SQL, and it works in the browser on desktop and phone. Waiting on: the user's review order in `app/feedback/review.py` ([You] 3; newest first until then), and a Gemini key to check label quality. Moved: sentiment cases to Batch 2, "Not relevant" on job cards to Batch 4. Built without Recharts: plain bars were enough. |
 | 6 Harden + submit | not started | | | |
 
 ## Context

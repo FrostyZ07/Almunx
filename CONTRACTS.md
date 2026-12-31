@@ -56,7 +56,7 @@ Never put resume text, message text or the MCP link in a span, a log line or an 
 
 ## Database
 
-Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. `011`: `kb_embeddings`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
+Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`, `conversations`, `messages`, `spans`, `model_prices`. `011`: `kb_embeddings`. `050`: `feedback`, `question_labels`, `review_decisions`. Never edit a migration that has been committed; add a new one in your range (Batch 2 uses 020-029, and so on).
 
 - **`spans.trace_id` is the user message's `id`.** A reply points to the same message through `messages.reply_to`.
 - `kb_index` spans have their own `trace_id` and no conversation, so preparing the KB is never charged to a question.
@@ -64,7 +64,7 @@ Tables are in `backend/migrations/`. `001`: `tasks`. `010`: `releases`, `users`,
 - `spans.environment` is `local`, `production` or `eval`. User analytics must leave out `eval`.
 - `outcome = 'not_in_kb'` marks a knowledge gap.
 - `users.profile` and `users.preferences` are JSON columns for Batch 3.
-- **Tasks:** after each reply the chat route adds `kind = 'turn_analysis'` with `payload = {"message_id": <user message id>}`, then calls `worker.wake()`. Until Batch 5, these stay queued.
+- **Tasks:** after each reply the chat route adds `kind = 'turn_analysis'` with `payload = {"message_id": <user message id>}`, then calls `worker.wake()`.
 
 ### `users.profile`
 
@@ -113,6 +113,24 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 - Chat messages hold no resume details, so that deleting a profile really removes them.
 - **Dialogs opened from the composer** must use a portal and stop their forms' submit events, or saving them sends the chat message.
 
+### Feedback and dashboard (Batch 5)
+
+| Call | Returns |
+|---|---|
+| `PUT /feedback/{reply id}` `{label}` | The saved rating: `happy`, `neutral`, `unhappy`, or null to take it back |
+| `POST /dashboard/session` `{passcode}` | Signs in for 12 hours, using a cookie signed with the passcode |
+| `GET /dashboard/overview`, `gaps`, `conversations`, `health`, each with `?days=` | One dashboard page |
+| `GET /dashboard/conversations/{id}` | One chat, with `feedback` (human) and `ai_feeling` on each reply |
+| `GET /dashboard/review`, `POST /dashboard/review/{reply id}` `{cause, note}` | Open items; closing one |
+
+- **Two sources, never merged:** `feedback.source` is `human` or `ai`, one row each per reply. Where one label is needed, the human one wins.
+- **Labels** are made in `app/feedback/labels.py` by the worker. A message also corrects the AI label of the reply before it.
+- **The review queue isn't stored.** It comes from ratings and outcomes; only decisions are saved, in `review_decisions`. `urgency()` in `app/feedback/review.py` sets the order.
+- **New background work:** add a `kind` in `worker.run_one`. Tasks get 3 attempts. `last_error` holds only the error's type, never chat text.
+- **Batch 2:** show eval results on the "Quality and health" page, and write the sentiment and question-type cases (30).
+- **Batch 4:** "Not relevant" with a reason on job cards is still to do, with its table.
+- **Offline passcode:** `offline-demo`. The offline app labels messages containing "useless" as unhappy and "thank" as happy.
+
 ## Running and testing
 
 - `cd backend; uv run pytest` needs no setup: it starts its own Postgres and uses a fake Gemini. `tests/fake_gemini.py` sits under the real SDK, so requests and replies are still checked. Set `TEST_DATABASE_URL` to test on Neon instead.
@@ -122,6 +140,9 @@ Everything is under `/api` and is never cached. Errors are `{"detail": "text tha
 
 ## Changes
 
+- **Batch 5:** `Message` has a new field, `feedback`: the person's own rating. `FeedbackButtons` receives it as `saved`.
+- **Batch 5:** `_with_usage` in `app/routes/chat.py` is now `with_details`, and is public.
+- **Batch 5:** the welcome message says that the Alumnx team may read chats.
 - **Batch 1b:** the model no longer gets the whole Knowledge Base. `system_prompt()` takes chunks, `split_tags()` takes the allowed section numbers, and `Turn` has `chunks`.
 - **Batch 1b:** all models are now `gemini-3.1-flash-lite`, including the judge, plus `gemini-embedding-2`.
 - **Batch 4:** add the tool rules from the prompt we sent Alumnx (when to use each tool, never invent a job) to `RULES`. They were left out because the tools don't exist yet.
