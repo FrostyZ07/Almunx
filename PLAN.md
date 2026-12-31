@@ -8,6 +8,7 @@ Update your row when you start and when you finish. Status is one of: not starte
 |---|---|---|---|---|
 | 0 Foundations | blocked | main | first commit | Code built; 7 tests pass, including the migration on a temporary Postgres. Waiting on: GitHub remote, host accounts, Render address in `frontend/vercel.json`, Flash-Lite daily limit. Local API port is 8077. After cloning, run `git config core.hooksPath .githooks`. |
 | 1 KB chat | blocked | main | "Batch 1" | Built; 33 tests pass on a fake Gemini. Waiting on `GEMINI_API_KEY` in `.env`: run `uv run python tests/live_check.py` in `backend` (about 7 requests), then mark done. Set `DAILY_MODEL_CALLS` from the real Flash-Lite limit; 400 is a placeholder. Not built: the private code for reopening chats on another device (first on the cut list). |
+| 1b Retrieval | waiting for approval | | | Alumnx asked on 31 Dec for `gemini-3.1-flash-lite` and retrieval. Spec: `ARCHITECTURE.md` section 17. This overrides the model rows further down this plan. Build before Batch 2, whose evals depend on it. |
 | 2 Evals + verifier | not started | | | |
 | 3 Resume | blocked | main | "Batch 3" | Built; 64 tests pass on a fake Gemini. Checked in the browser: upload, wrong file, sample resume, preferences, delete. Waiting on the same live check as Batch 1 (now about 7 requests; includes the sample resume), plus a check of a PDF and a Word file on the live site. |
 | 4 Jobs | not started | | | Needs the MCP link |
@@ -26,7 +27,7 @@ The outcome is a WhatsApp-style web chat that answers from the Alumnx Knowledge 
 
 - One batch per agent. Each ends with: tests run, a demo you can click, results reported (failures included), a local commit. **Then I stop until you say go.**
 - If something isn't in the docs or this plan, I ask.
-- No GitHub for now: you add the remote and push later. Agents never create a remote or push. This PC has several git accounts, so commit only with the identity already set in this repo's local git config.
+- GitHub: `origin` is `FrostyZ07/Almunx` (public). One branch per batch, small commits. Push only when the user asks. This PC has several git accounts, so use only the identity and remote already set in this repo.
 - You type every secret (Gemini keys, MCP link, database URLs, passcode) into `.env` or the host's settings. Never into chat.
 - Three small "Learn by Doing" pieces are yours to write, marked **[You]**.
 
@@ -62,7 +63,7 @@ Write this whole plan to `D:\Saved\FDE\PLAN.md`, before any code. That file, not
 | Hosting | Free only: Vercel, Render, Neon |
 | Gemini | Free tier; under 100 requests/day on `gemini-3.8-flash` |
 | MCP link | You will get it; needed before Batch 4 |
-| Git | Local commits only |
+| Git | Branches pushed to `FrostyZ07/Almunx`, at the user's request on 31 Dec |
 | Ranking | Start at 50/30/20 with a 50% cut-off; you set final values on real data |
 | Architecture form | Already submitted, so changes are logged in the docs with reasons |
 
