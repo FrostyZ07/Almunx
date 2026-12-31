@@ -7,6 +7,7 @@ from app.agent.kb import KnowledgeBase
 from app.agent.prompt import RULES
 from app.agent.retrieval import CHUNKS, MORE_CHUNKS
 from app.agent.types import Tool
+from app.agent.verifier import INSTRUCTIONS
 from app.config import Settings
 
 
@@ -21,10 +22,13 @@ def current_release(
         role: getattr(settings, f"model_{role}")
         for role in ("agent", "verify", "label", "rank", "embed")
     }
-    prompt = json.dumps([RULES, [[t.name, t.description, t.parameters] for t in tools]])
+    prompt = json.dumps(
+        [RULES, INSTRUCTIONS, [[t.name, t.description, t.parameters] for t in tools]]
+    )
     prompt_version = hashlib.sha256(prompt.encode()).hexdigest()[:8]
     fingerprint = json.dumps(
-        [prompt_version, kb.hash, models, [CHUNKS, MORE_CHUNKS]], sort_keys=True
+        [prompt_version, kb.hash, models, [CHUNKS, MORE_CHUNKS, settings.verify_replies]],
+        sort_keys=True,
     )
     conn.execute(
         """INSERT INTO releases (fingerprint, prompt_version, kb_hash, models)

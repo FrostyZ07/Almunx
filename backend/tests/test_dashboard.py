@@ -280,7 +280,7 @@ def test_gaps_conversations_and_health(person, staff, run_worker):
     health = staff.get("/api/dashboard/health").json()
     assert health["tasks"] == {"done": 2}
     assert health["median_ms"] is not None
-    assert health["replies"] == [{"outcome": "not_in_kb", "verification": "unverified", "count": 2}]
+    assert health["replies"] == [{"outcome": "not_in_kb", "verification": "verified", "count": 2}]
 
 
 def test_review_queue_closes_and_reopens(person, staff, run_worker, monkeypatch):

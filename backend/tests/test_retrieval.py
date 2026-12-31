@@ -145,10 +145,11 @@ def test_tools_are_not_run_twice_when_the_kb_has_no_answer(ask, gemini):
 
 def test_costs_go_to_the_right_place(ask, pool):
     _, turn = ask("Tell me about the drone project")
-    index, question, answer = stages(pool)
-    assert [s["stage"] for s in (index, question, answer)] == ["kb_index", "retrieve", "agent"]
-    assert index["trace_id"] != turn.trace.trace_id == question["trace_id"]
-    assert all(s["cost_usd"] > 0 and s["input_tokens"] > 0 for s in (index, question, answer))
+    spans = stages(pool)
+    assert [s["stage"] for s in spans] == ["kb_index", "retrieve", "agent", "verify"]
+    assert spans[0]["trace_id"] != turn.trace.trace_id
+    assert {s["trace_id"] for s in spans[1:]} == {turn.trace.trace_id}
+    assert all(s["cost_usd"] > 0 and s["input_tokens"] > 0 for s in spans)
 
 
 def test_failed_embedding_is_recorded_retried_then_reported(find, gemini, pool):

@@ -57,8 +57,8 @@ def test_costs_add_up_from_calls_to_query_to_conversation(new_browser, gemini, p
                WHERE stage <> 'kb_index'"""
         ).fetchone()
     assert (
-        spans["calls"] == total["calls"] == sum(r["usage"]["calls"] for r in replies) == 7
-    )  # 3 searches, 3 answers, 1 failure
+        spans["calls"] == total["calls"] == sum(r["usage"]["calls"] for r in replies) == 10
+    )  # 3 searches, 3 answers, 3 checks, 1 failure
     assert spans["cost"] == pytest.approx(total["cost_usd"])
     assert spans["cost"] == pytest.approx(sum(r["usage"]["cost_usd"] for r in replies))
     for usage in (total, *(r["usage"] for r in replies)):

@@ -45,7 +45,8 @@ class FakeGemini:
     """Gives queued replies in order (an int is an HTTP error), then uses default.
 
     Embedding calls are kept apart in embedded, one list of texts per call. Queue errors for them
-    in embed_errors.
+    in embed_errors. Reply checks are kept apart too, in checked: they pass unless verdicts has a
+    problem (text) or an HTTP error (int) queued.
     """
 
     def __init__(self, *replies: dict | int, default: Callable[[dict], dict | int] | None = None):
@@ -54,16 +55,28 @@ class FakeGemini:
         self.requests: list[dict[str, Any]] = []
         self.embedded: list[list[str]] = []
         self.embed_errors: list[int] = []
+        self.checked: list[dict[str, Any]] = []
+        self.verdicts: list[str | int] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         if request.url.path.endswith("EmbedContents"):
             return self._embed(body)
+        if "supported" in json.dumps(body.get("response_format", {})):
+            return self._check(body)
         self.requests.append(body)
         reply = self.replies.pop(0) if self.replies else self.default(body)
         if isinstance(reply, int):
             return httpx.Response(reply, json={"error": {"code": reply, "message": "fake"}})
         return httpx.Response(200, json=reply)
+
+    def _check(self, body: dict[str, Any]) -> httpx.Response:
+        self.checked.append(json.loads(body["input"]))
+        verdict = self.verdicts.pop(0) if self.verdicts else ""
+        if isinstance(verdict, int):
+            return httpx.Response(verdict, json={"error": {"code": verdict, "message": "fake"}})
+        answer = json.dumps({"problem": verdict, "supported": not verdict})
+        return httpx.Response(200, json=text_reply(answer))
 
     def _embed(self, body: dict[str, Any]) -> httpx.Response:
         # Like the real API: one vector per request, however many parts it has.

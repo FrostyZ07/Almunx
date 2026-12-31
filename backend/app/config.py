@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # On the free tier Google may use content to improve its products, so uploads show a warning.
     gemini_free_tier: bool = True
 
+    # Off only in evals, to measure whether the check is worth its cost.
+    verify_replies: bool = True
+
     # Our own cap per model per day, kept under Google's limit. Set from AI Studio's rate limit page.
     daily_model_calls: int = 400
     user_messages_per_minute: int = 6

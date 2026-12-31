@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from app.agent.kb import Chunk
 
 INDIA = ZoneInfo("Asia/Kolkata")
+CONTACT = "WhatsApp +91 99490 14298 or support@alumnx.com"
 
 RULES = """\
 You are the assistant of Alumnx AI Labs. You chat with people who want to know about its programs, \
@@ -55,13 +56,17 @@ SECTION_TAG = re.compile(r"\[KB (\d+(?:\.\d+)?)\]")
 NOT_IN_KB_TAG = "[NOT IN KB]"
 
 
+def today_text(now: datetime) -> str:
+    today = now.astimezone(INDIA)
+    return f"Today is {today:%A}, {today.day} {today:%B %Y}, in India."
+
+
 def system_prompt(chunks: list[Chunk], now: datetime, profile: str | None = None) -> str:
     """Fixed rules first, then the parts that change with each message."""
-    today = now.astimezone(INDIA)
     sections = "\n\n".join(f"[KB {c.section}] {c.path}\n{c.text}" for c in chunks)
     parts = [
         RULES,
-        f"# Today\nToday is {today:%A}, {today.day} {today:%B %Y}, in India.",
+        f"# Today\n{today_text(now)}",
         f"<knowledge_base>\n{sections}\n</knowledge_base>",
     ]
     if profile:

@@ -69,6 +69,15 @@ def label_turn(
         "new_message": turn["question"],
         "assistant_reply": turn["reply"],
     }
+    labels = classify(gateway, settings, trace, chat)
+    with pool.connection() as conn:
+        _save(conn, message_id, turn, labels)
+
+
+def classify(
+    gateway: Gateway, settings: Settings, trace: Trace, chat: dict[str, str | None]
+) -> Labels:
+    """chat has previous_reply, new_message and assistant_reply. Evals call this directly."""
     answer = gateway.generate(
         trace,
         "turn_analysis",
@@ -79,12 +88,10 @@ def label_turn(
         max_output_tokens=1024,
     )
     try:
-        labels = Labels.model_validate_json(answer.text)
+        return Labels.model_validate_json(answer.text)
     except ValidationError as error:
         # "from None": the validation error would carry the text into the logs.
         raise ModelUnavailable(f"bad labels, {error.error_count()} problems") from None
-    with pool.connection() as conn:
-        _save(conn, message_id, turn, labels)
 
 
 def _load(conn: Connection, message_id: UUID) -> dict[str, Any] | None:
