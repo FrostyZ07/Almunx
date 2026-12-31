@@ -9,3 +9,4 @@ dist/
 *.tsbuildinfo
 .vercel/
 .claude/settings.local.json
+.pgdata*/

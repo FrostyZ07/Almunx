@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     model_rank: str = "gemini-3.5-flash-lite"
     model_judge: str = "gemini-3.8-flash"
 
+    # Our own cap per model per day, kept under Google's limit. Set from AI Studio's rate limit page.
+    daily_model_calls: int = 400
+    user_messages_per_minute: int = 6
+    user_messages_per_day: int = 60
+
 
 @lru_cache
 def get_settings() -> Settings:
