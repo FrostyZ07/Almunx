@@ -56,6 +56,8 @@ def answer(request: dict) -> dict | int:
     if isinstance(request["input"], str):
         return text_reply(json.dumps(PROFILE))
     question = request["input"][-1]["content"][0]["text"].lower()
+    if question.startswith("[automatic check"):
+        return text_reply("I don't have that information. [NOT IN KB]")
     if "fail" in question:
         return 503
     for word, reply in ANSWERS.items():
