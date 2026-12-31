@@ -4,35 +4,7 @@ A WhatsApp-style web assistant that answers program questions from the Alumnx Kn
 
 **Principle:** choose the easiest solution that meets the need, and prove it with evals.
 
-```mermaid
-flowchart TD
-    subgraph PREP["Before any chat: prepare the Knowledge Base"]
-        direction LR
-        KB["Alumnx Knowledge Base"] --> CH["Split by heading<br/>about 50 chunks, no overlap"] --> EM["Gemini Embedding 2<br/>768 numbers per chunk"]
-    end
-    EM --> VDB[("Vector store<br/>Neon Postgres + pgvector")]
-    U["User message"] --> Q["Embed the question<br/>with the previous one"]
-    CV["Resume: PDF or Word"] --> P["Remove contact details,<br/>save a short profile"]
-    Q --> R["Retrieve the 5 closest chunks"]
-    VDB --> R
-    subgraph AGENT["The agent"]
-        SP["1. SYSTEM PROMPT<br/>rules, sources, dates, safety"] --> LLM["2. LLM<br/>Gemini 3.1 Flash-Lite"]
-        LLM <-->|"job request"| TL["3. TOOLS<br/>search_jobs, recommend_jobs"]
-    end
-    R -->|"relevant chunks only"| LLM
-    P --> LLM
-    TL <--> MCP["Alumnx Jobs MCP<br/>2 search tools, never post_job"]
-    LLM --> C{"Checks: numbers, links, sources,<br/>then is every claim supported?"}
-    C -->|"answer not in chunks"| W["Search again with 10 chunks, once"]
-    W --> LLM
-    C -->|"unsupported claim"| X["Rewrite once,<br/>else safe reply"]
-    X --> O
-    C -->|"pass"| O["Reply with source and cost,<br/>or job cards with links"]
-    O --> F["User rating and AI sentiment label,<br/>stored separately"]
-    F --> D["Dashboard: tokens, cost,<br/>knowledge gaps, review queue"]
-    classDef part fill:#d9fdd3,stroke:#075e54,stroke-width:3px,color:#000
-    class SP,LLM,TL part
-```
+![Flowchart: how the agent handles a message, with its prompt rules, tool rules and cost](docs/flowchart.svg)
 
 ## Key decisions
 

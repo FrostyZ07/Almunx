@@ -175,4 +175,4 @@ If the link is late, Batch 5 goes first.
 
 1. Flash-Lite's daily limit (Batch 0).
 2. The MCP link and what the portal returns (Batch 4).
-3. KB and guide disagree on hunt dates (28 Dec 8 PM and 6 Jan, against 29 Dec 11 AM and 7 Jan). We follow the KB, as your design says, unless Alumnx answers. Worth asking in the WhatsApp group.
+3. KB and guide disagree on hunt dates (28 Dec 8 PM and 6 Jan, against 29 Dec 11 AM and 7 Jan). The assistant gives both and names the sources, unless Alumnx answers. Worth asking in the WhatsApp group.

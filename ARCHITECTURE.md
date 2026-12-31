@@ -365,7 +365,7 @@ If time runs short, cut in this order: private chat code, Health tab, trend char
 
 ## 14. Open questions
 
-1. **Which Knowledge Base is right about the hunt?** The KB says it starts 28 Dec at 8 PM, with results by 6 Jan. The guide and the "About" document say 29 Dec at 11 AM and 7 Jan. We follow the KB, as instructed, until Alumnx answers.
+1. **Which Knowledge Base is right about the hunt?** The KB says it starts 28 Dec at 8 PM, with results by 6 Jan. The guide and the "About" document say 29 Dec at 11 AM and 7 Jan. Until Alumnx answers, the assistant gives both and names the sources (section 17).
 2. **What is Flash-Lite's daily request limit on our key?** We are on the free tier, so made-up resumes only. A KB question takes about 3 calls. If the limit is too low for reviewers, we need credits.
 3. **What does the jobs portal return?** Needs the MCP link.
 4. ~~Where do we host?~~ Decided: Vercel, Render and Neon.
@@ -402,6 +402,7 @@ Design only: the code still sends the whole Knowledge Base until Batch 1b is bui
 - **Store:** `pgvector` in Neon, 768 dimensions from `gemini-embedding-2`, tagged with the KB hash. Exact search, no index.
 - **Search:** embed the message with the user's previous question and take the 5 closest chunks. If the reply is tagged `[NOT IN KB]`, search once more with 10 before accepting it.
 - **Always runs:** retrieval is a step in code, not a tool, so the model can't skip it. The verifier sees the same chunks.
+- **Known conflicts:** where Alumnx documents disagree, such as the hunt dates in section 14, a hand-written note is stored with the related chunk, and the reply gives both versions with their sources.
 - **Why not keywords:** on 18 draft questions, BM25 found the right section in its top 5 for only 11. It missed "Who is Vijender?" and "Fees kitna hai?".
 - **New eval:** is the right chunk in the top 5? This separates a search failure from an answering failure.
 
