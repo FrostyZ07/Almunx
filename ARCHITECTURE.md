@@ -24,7 +24,7 @@ flowchart LR
     D --> API
 
     subgraph APP["API service on Render"]
-        API --> AG["One agent<br/>Gemini + full Knowledge Base"]
+        API --> AG["One agent<br/>Gemini 3.1 Flash-Lite + retrieved KB chunks"]
         AG --> T1["Tool: search_jobs"]
         AG --> T2["Tool: recommend_jobs"]
         API --> RP["Resume reader<br/>PDF / DOCX to profile"]
@@ -51,7 +51,7 @@ Every call to Gemini or the jobs portal goes through **one wrapper**. It records
 ```mermaid
 flowchart TD
     A[User message] --> B["Save message, start trace"]
-    B --> C["Build prompt: rules + Knowledge Base + today's date + profile + last 20 messages"]
+    B --> C["Build prompt: rules + 5 closest KB chunks + today's date + profile + last 20 messages"]
     C --> E{"Agent decides"}
     E -->|Program question| F["Answer with section tags"]
     E -->|Not in Knowledge Base| N["Say so, give Alumnx contact"]
@@ -82,7 +82,7 @@ If the verifier itself fails or times out, the reply still goes out when the cod
 
 | # | Decision | Why this is the easiest thing that works | Change it when |
 |---|---|---|---|
-| 1 | **Put the whole Knowledge Base in the prompt. No RAG, no vector DB.** | It is about 30 KB, roughly 8k tokens. Retrieval can miss a fact; this can't. There is also no chunking, embedding or index to maintain. | It passes about 50k tokens, or evals show missed facts |
+| 1 | **Send only the 5 closest Knowledge Base chunks, found by embedding search.** | Alumnx asked for this. About 1,000 tokens go in instead of 7,800, which cuts the estimated cost of a question to about a third. Section 17 has the details. | Evals show missed facts: send more chunks or add keyword search |
 | 2 | **One agent with two tools.** | There are only two jobs: answer and find jobs. More agents add calls, cost and failure points. | A new job needs conflicting instructions |
 | 3 | **No agent framework.** Use the Gemini and MCP Python SDKs directly. | The loop is short, readable and fully traced. | We need long-running, resumable workflows |
 | 4 | **React on Vercel, FastAPI on Render, Postgres on Neon.** | All free. Vercel forwards `/api/*` to Render, so the browser sees one site: no CORS, and cookies stay first-party. The page loads even while Render wakes. | Real launch: paid hosting that never sleeps |
@@ -91,7 +91,7 @@ If the verifier itself fails or times out, the reply still goes out when the cod
 | 7 | **No streaming. Show "typing…", then the full message.** | This is how WhatsApp behaves, and it lets code check a reply before the user sees it. | Slow replies hurt feedback |
 | 8 | **Anonymous user in a secure cookie, plus a private code to reopen chats elsewhere.** Dashboard has a passcode. | Reviewers can start immediately and still keep their history on another device. The code is random, stored hashed and rate limited. | Real launch: Google sign-in for users, named accounts for staff |
 | 9 | **Memory = last 20 messages + saved resume profile.** | Covers follow-ups and returning users without a summariser that could introduce errors. | Long-chat evals fail: add a summary |
-| 10 | **`gemini-3.5-flash-lite` does the live work; `gemini-3.8-flash` judges evals.** Each role's model is a setting. | Our free tier allows under 100 requests a day on 3.8 Flash, too few for a live app. Whichever model answers must pass the trap and safety gates. | We get credits: rerun the evals with 3.8 Flash answering |
+| 10 | **`gemini-3.1-flash-lite` does all text work.** Each role's model is a setting. | Alumnx asked for it, and its key has no 3.8 Flash. Code grades exact facts; wording is graded by the same model and spot-checked by a person, because a model can miss its own mistakes. | Google shuts it down on 7 May 2027, or the evals fail |
 | 11 | **Keep a Knowledge Base snapshot in Git, as clean Markdown.** | Evals need a fixed source, and the plain-text export breaks tables. A hash records which version gave each answer. | It changes weekly: add a sync job |
 | 12 | **A verifier checks each factual reply before the user sees it.** | The worst failure is a confident wrong fact. A second call can stop it, and the same result scores every live reply, so no separate live judge is needed. | Evals show it doesn't reduce errors: remove it |
 | 13 | **Background work uses a Postgres table as its queue.** The worker runs inside the API, wakes when a task is added, and sweeps once at startup. | Labels and review items survive a restart, with retries, and there is no new service to run. It never polls, so Neon can sleep. | The queue falls behind |
@@ -289,7 +289,7 @@ The design is for production; the build is staged. **Now** means before 3 Januar
 | **Duplicate messages** | Each message carries an ID, so a retry can't create two replies. One turn at a time per chat. | Same | Same |
 | **Background work** | Postgres queue with retries; failed tasks stay visible | Alert when tasks wait over 5 minutes | Separate worker machines |
 | **Jobs portal** | Timeout, one retry, honest message | **Alumnx service credential.** Today's link belongs to one participant's account. | Short-lived cache, if the portal is slow |
-| **Knowledge Base** | Snapshot in Git, today's date in the prompt | Owner edits, sees the difference, evals run, owner approves | Retrieval above about 50k tokens |
+| **Knowledge Base** | Snapshot in Git, re-embedded when its hash changes; today's date in the prompt | Owner edits, sees the difference, evals run, owner approves | Approximate index, once exact search is slow |
 | **Sign-in** | Cookie + private code; dashboard passcode | Google sign-in; staff accounts with roles and a log of who opened which chat | Same |
 | **Personal data** | No resume files kept, delete button | Consent notice, automatic deletion, review against India's DPDP Act | Same |
 | **Backups** | Database host's backups | Practise a restore | Read copy for dashboard queries |
@@ -337,16 +337,19 @@ Checks run from outside the app: every 5 minutes for "is it up", and once a day 
 
 Gemini may be free to us, but Alumnx would pay in real use, and the guide requires cost tracking. So the dashboard always shows the cost at paid prices.
 
-*Estimate* for one KB question: 9,500 input tokens (8,000 of them cacheable) and 400 output, at prices from 1 Jan 2027. The verifier adds about $0.003 on 3.8 Flash with caching. Thinking tokens and the after-reply analysis call are extra.
+*Estimate* for one KB question on `gemini-3.1-flash-lite` ($0.25 input, $1.50 output per million tokens) and `gemini-embedding-2` ($0.20), prices read 31 Dec 2026:
 
-| Model | Without cache | With cache |
-|---|---|---|
-| `gemini-3.5-flash-lite` | $0.0039 | $0.0017 |
-| `gemini-3.8-flash` | $0.0173 | $0.0065 |
+| Step | Input | Output | Cost |
+|---|---|---|---|
+| Embed the question | 50 | 0 | $0.00001 |
+| Answer | 2,400 | 300 | $0.00105 |
+| Verify | 1,450 | 100 | $0.00051 |
+| Label | 400 | 50 | $0.00018 |
+| **Total** | | | **$0.00175, about ₹0.16** |
 
-The KB goes first in the prompt because Gemini automatically discounts a repeated opening. That cuts the 3.8 Flash cost by more than half, so we measure the real cache rate.
+Sending the whole KB to the answer and verify steps would cost about $0.0052. A job recommendation is about $0.0045 if the portal returns 15 jobs. No cache discount is assumed. A full eval run of 600 calls costs about ₹33, so ₹50 of credit doesn't stretch to two.
 
-To scale: the app keeps no state in memory, so add more copies, then separate workers, then retrieval if the KB outgrows the prompt. Gemini and portal limits will probably be reached before our own servers are.
+To scale: the app keeps no state in memory, so add more copies, then separate workers, then an approximate vector index if the KB grows a lot. Gemini and portal limits will probably be reached before our own servers are.
 
 ## 13. Build order
 
@@ -373,7 +376,7 @@ If time runs short, cut in this order: private chat code, Health tab, trend char
 
 | Idea | Why not |
 |---|---|
-| RAG or a vector DB | Solves a size problem we don't have |
+| A separate vector database such as Pinecone | About 50 chunks fit easily in the Postgres we already have |
 | Several agents | More failure points for two simple jobs |
 | Majority vote over several answers | Triples the calls; one verifier targets the same errors |
 | Voice messages | Not requested, and adds a new source of errors |
@@ -387,7 +390,20 @@ If time runs short, cut in this order: private chat code, Health tab, trend char
 | One deployment became Vercel, Render and Neon | Free hosting only. Render's free Postgres expires after 30 days, so the database is on Neon. |
 | Flash-Lite answers instead of 3.8 Flash, with no second fallback model | Under 100 free requests a day on 3.8 Flash |
 | The worker wakes on demand; `/healthz` skips the database | Neon's free compute hours don't cover a database that never sleeps |
+| Retrieval with pgvector replaces the whole Knowledge Base in the prompt (section 17) | Asked for by Alumnx on 31 Dec |
+| `gemini-3.1-flash-lite` everywhere; no 3.8 Flash judge | Asked for by Alumnx on 31 Dec; its key has no 3.8 Flash |
 | Smoke evals per deploy; one real-question check a day | Free request limits |
+
+## 17. Retrieval
+
+Design only: the code still sends the whole Knowledge Base until Batch 1b is built.
+
+- **Chunks:** split at every heading, about 50 chunks averaging 180 tokens (estimated as bytes / 4). Each keeps its heading path and section number. Tables stay whole, except the curriculum, which becomes one chunk per week with its header repeated. No overlap.
+- **Store:** `pgvector` in Neon, 768 dimensions from `gemini-embedding-2`, tagged with the KB hash. Exact search, no index.
+- **Search:** embed the message with the user's previous question and take the 5 closest chunks. If the reply is tagged `[NOT IN KB]`, search once more with 10 before accepting it.
+- **Always runs:** retrieval is a step in code, not a tool, so the model can't skip it. The verifier sees the same chunks.
+- **Why not keywords:** on 18 draft questions, BM25 found the right section in its top 5 for only 11. It missed "Who is Vijender?" and "Fees kitna hai?".
+- **New eval:** is the right chunk in the top 5? This separates a search failure from an answering failure.
 
 ## Sources
 
